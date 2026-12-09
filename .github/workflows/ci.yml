@@ -40,7 +40,7 @@ jobs:
           claude --version
           printf '%s\n2.1.287\n' "$(claude --version | awk '{print $1}')" | sort -V -C -r
       - name: Shellcheck
-        run: shellcheck scripts/*.sh install.sh tests/helpers.bash
+        run: shellcheck scripts/*.sh install.sh tests/helpers.bash eval/run.sh
       - name: Generated mod data is current
         run: scripts/gen-mod-data.sh --check
       - name: Validate plugin
