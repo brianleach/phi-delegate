@@ -128,7 +128,9 @@ scripts/interactive.sh .phi-tasks/<nn>-<slug>.md [--permission-mode acceptEdits|
 ```
 
 which only PRINTS a command; paste it back for the user to run in their
-own terminal. Tell them: it runs in the current checkout, not a worktree;
+own terminal. The printed command is the same script with `--run`, which
+executes the session in place instead of printing it: never pass `--run`
+yourself, it is for the human in their own terminal. Tell them: it runs in the current checkout, not a worktree;
 the handoff lands at `.phi-handoff.md` unscanned, for them to scan, read,
 relay in aggregate, and delete (you never read it); prod-exec specs still
 need their explicit authorization section.
@@ -138,7 +140,10 @@ need their explicit authorization section.
 You review with exactly three inputs, from the `delegate` tool,
 `delegate.sh`, or `scripts/collect.sh <name>`: the `diff --stat`, the
 phi-scan verdict for the committed diff, and the handoff (shown only when
-its own scan is clean). Judge whether the delegate did what the spec asked
+its own scan is clean). `collect.sh` compares the branch against the base
+branch `delegate.sh` recorded; when none is recorded, or the recorded one
+no longer exists, it stops and asks for `--base <branch>`, which overrides
+the recorded base in every mode. Judge whether the delegate did what the spec asked
 and ran verification. If the diff scan flagged content, say so: the branch
 may carry PHI-shaped literals and must not be merged until a human
 confirms it is safe (fixtures with fake data trigger this too).
@@ -176,7 +181,8 @@ scripts/cleanup.sh --apply    # delete files, worktrees, and run records
 
 Add `--all` to sweep every repo under `~/code` (or `--all <root>`),
 `--branches` to also drop merged `phi/*` branches, and `--sessions` to
-empty the delegate config dir. Unmerged `phi/*` branches are always kept;
+empty the delegate config dir. `--no-github` skips asking GitHub about PR
+state, so only the local ancestor check decides what is merged. Unmerged `phi/*` branches are always kept;
 reject them instead. Show the user the dry run and get a yes before
 `--apply`. The script prints file names only, so it is safe to run here,
 and it is the only sanctioned way to touch those paths.
