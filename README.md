@@ -218,6 +218,10 @@ the `phi-delegate` skill). Claude will:
    running `collect.sh --merge` itself. Review the full diff on the PR, or
    with `scripts/collect.sh <name> --full-diff` in your own terminal, first.
 
+`collect.sh` compares `phi/<name>` against the base branch `delegate.sh`
+recorded for it. `--base <branch>` overrides that record in every mode,
+for example when the record is gone or the work should land elsewhere.
+
 ### Status and the session switch
 
 The status line under the prompt reads `PHI shield on · N flagged` while the
@@ -256,7 +260,10 @@ it in your own editor.
 To watch and approve each step yourself instead, ask for interactive mode.
 Claude runs `scripts/interactive.sh <spec>`, which prints a command; you
 run it in your own terminal and get the same isolated session with
-permission prompts. A staged sidecar is named to that session as the
+permission prompts. The printed command is `interactive.sh <spec> --run`:
+with `--run` the script executes the session in place instead of printing
+it, so you can also run it that way directly when you are already in a
+terminal. A staged sidecar is named to that session as the
 spec's Private input. The handoff lands at `.phi-handoff.md` in the repo,
 unscanned, for you to read (`scripts/phi-scan.sh .phi-handoff.md` first)
 and delete.
@@ -277,7 +284,8 @@ by name; `--apply` deletes it, `--all` sweeps every repo under `~/code`,
 `--branches` also drops merged `phi/*` branches, and `--sessions` empties
 the delegate config dir. A branch counts as merged when it is an ancestor
 of HEAD or when `gh` reports a merged PR for it, so squash-merged delegate
-PRs qualify. Unmerged branches, and branches whose PR is open or was
+PRs qualify; `--no-github` skips the `gh` lookup and leaves only the
+ancestor check. Unmerged branches, and branches whose PR is open or was
 closed without merging, are never deleted.
 
 ## Organization deployment
