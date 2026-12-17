@@ -107,7 +107,7 @@ if [ -n "$open_list" ]; then
   case "$last" in
     /*|./*|../*|~*) : ;;
     *[[:space:]]*)
-      if ! printf '%s' "$last" | grep -Eq '^[A-Za-z0-9_-]+(\([^)]*\))?(,[A-Za-z0-9_-]+(\([^)]*\))?)*$'; then
+      if ! grep -Eq '^[A-Za-z0-9_-]+(\([^)]*\))?(,[A-Za-z0-9_-]+(\([^)]*\))?)*$' <<<"$last"; then
         echo "error: the last argument looks like a prompt but follows a variadic flag, so claude would read it" >&2
         echo "       as a tool name or directory. Put the prompt before --allowedTools/--disallowedTools/--tools/--add-dir." >&2
         exit 1

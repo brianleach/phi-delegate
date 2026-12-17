@@ -34,8 +34,8 @@ if [ -n "$cwd" ] && [ -d "$cwd" ]; then
     "$repo_dir" | "$repo_dir"/*) exit 0 ;;
   esac
 fi
-if ! printf '%s' "$payload" | grep -q '"tool_name" *: *"Bash"' \
-  && printf '%s' "$payload" | grep -qF -- "$repo_dir"; then
+if ! grep -q '"tool_name" *: *"Bash"' <<<"$payload" \
+  && grep -qF -- "$repo_dir" <<<"$payload"; then
   exit 0
 fi
 
@@ -47,10 +47,10 @@ fi
 # The command is pulled out of the JSON and unescaped; if that fails, it
 # is not plain.
 tasks_blocked=0
-if printf '%s' "$payload" | grep -q -F '.phi-task'; then
-  if printf '%s' "$payload" | grep -q '"tool_name" *: *"Grep"'; then
+if grep -q -F '.phi-task' <<<"$payload"; then
+  if grep -q '"tool_name" *: *"Grep"' <<<"$payload"; then
     tasks_blocked=1
-  elif printf '%s' "$payload" | grep -q '"tool_name" *: *"Bash"'; then
+  elif grep -q '"tool_name" *: *"Bash"' <<<"$payload"; then
     command="$(printf '%s' "$payload" | sed -n -E 's/.*"command" *: *"(([^"\\]|\\.)*)".*/\1/p' | head -n 1 \
       | sed -e 's/\\"/"/g' -e 's/\\\\/\\/g')"
     plain_arg="([^][:space:];&|\`\$<>(){}*?~\\'\"[]+|\"[^\"\$\`\\]*\"|'[^']*')"
@@ -58,7 +58,7 @@ if printf '%s' "$payload" | grep -q -F '.phi-task'; then
     script_path="(([A-Za-z0-9_./~-]*/)?$script|\"([^\"\$\`\\]*/)?$script\"|'([^']*/)?$script')"
     plain_script="^[[:space:]]*(bash[[:space:]]+)?$script_path([[:space:]]+$plain_arg)*[[:space:]]*\$"
     plain_mkdir='^[[:space:]]*mkdir[[:space:]]+-p[[:space:]]+\.phi-tasks/?[[:space:]]*$'
-    if ! printf '%s' "$command" | grep -q -E -e "$plain_script" -e "$plain_mkdir"; then
+    if ! grep -q -E -e "$plain_script" -e "$plain_mkdir" <<<"$command"; then
       tasks_blocked=1
     fi
   fi
@@ -68,37 +68,37 @@ fi
 # them (grep does not skip git-excluded paths), so in a repo that has them
 # it must exclude both; rg is fine unless told to ignore the excludes.
 search_blocked=""
-if printf '%s' "$payload" | grep -q '"tool_name" *: *"Bash"' && [ -n "$cwd" ]; then
+if grep -q '"tool_name" *: *"Bash"' <<<"$payload" && [ -n "$cwd" ]; then
   repo_root="$(git -C "$cwd" rev-parse --show-toplevel 2>/dev/null || printf '%s' "$cwd")"
   if [ -d "$repo_root/.phi-tasks" ] || [ -d "$repo_root/.phi-worktrees" ]; then
     search_command="$(printf '%s' "$payload" | sed -n -E 's/.*"command" *: *"(([^"\\]|\\.)*)".*/\1/p' | head -n 1 \
       | sed -e 's/\\"/"/g' -e 's/\\\\/\\/g')"
     recursive_grep='(^|[[:space:];&|(])(e|f)?grep[[:space:]]+([^;&|]*[[:space:]])?(-[A-Za-z]*[rR][A-Za-z]*|--recursive|--dereference-recursive|-d[[:space:]]*recurse|--directories=recurse)([^A-Za-z0-9_]|$)'
     unignored_rg='(^|[[:space:];&|(])rg[[:space:]]+([^;&|]*[[:space:]])?(-[A-Za-z]*u[A-Za-z]*|--no-ignore[^[:space:]]*|--hidden)([^A-Za-z0-9_]|$)'
-    if printf '%s' "$search_command" | grep -q -E -e "$recursive_grep" \
-      && ! { printf '%s' "$search_command" | grep -q -E -e "--exclude-dir=[\"']?\.phi-(\*|tasks)" \
-        && printf '%s' "$search_command" | grep -q -E -e "--exclude-dir=[\"']?\.phi-(\*|worktrees)"; }; then
+    if grep -q -E -e "$recursive_grep" <<<"$search_command" \
+      && ! { grep -q -E -e "--exclude-dir=[\"']?\.phi-(\*|tasks)" <<<"$search_command" \
+        && grep -q -E -e "--exclude-dir=[\"']?\.phi-(\*|worktrees)" <<<"$search_command"; }; then
       search_blocked="a recursive grep here would read .phi-tasks/ and .phi-worktrees/, which hold private input and delegate output; use rg, git grep, or the Grep tool (they skip git-excluded paths), or add --exclude-dir=.phi-*"
-    elif printf '%s' "$search_command" | grep -q -E -e "$unignored_rg"; then
+    elif grep -q -E -e "$unignored_rg" <<<"$search_command"; then
       search_blocked="rg with -u, --no-ignore, or --hidden here would read .phi-tasks/ and .phi-worktrees/; drop that flag"
     fi
   fi
 fi
 
 blocked_reason=""
-if printf '%s' "$payload" | grep -q -E '\.phi-worktrees'; then
+if grep -q -E '\.phi-worktrees' <<<"$payload"; then
   blocked_reason=".phi-worktrees/ holds delegate worktrees and raw transcripts that may contain PHI"
-elif printf '%s' "$payload" | grep -q -E '\.phi-handoff|\.phi-task\.md'; then
+elif grep -q -E '\.phi-handoff|\.phi-task\.md' <<<"$payload"; then
   blocked_reason="delegate-side task and handoff copies live inside the worktree and may contain PHI"
-elif printf '%s' "$payload" | grep -q -E -- '--full-diff'; then
+elif grep -q -E -- '--full-diff' <<<"$payload"; then
   blocked_reason="collect.sh --full-diff prints delegate output verbatim and is reserved for the human"
-elif printf '%s' "$payload" | grep -q -E '\.private\.md'; then
+elif grep -q -E '\.private\.md' <<<"$payload"; then
   blocked_reason="*.private.md sidecars hold private input staged for a delegate"
 elif [ "$tasks_blocked" -eq 1 ]; then
   blocked_reason=".phi-tasks/ holds private input sidecars; from Bash, name it only in a plain run of a phi-delegate script, and write specs with the Write tool"
 elif [ -n "$search_blocked" ]; then
   blocked_reason="$search_blocked"
-elif printf '%s' "$payload" | grep -q -E '\.phi-delegate/claude'; then
+elif grep -q -E '\.phi-delegate/claude' <<<"$payload"; then
   blocked_reason="the delegate CLAUDE_CONFIG_DIR holds its own session state"
 fi
 
